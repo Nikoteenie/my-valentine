@@ -1,0 +1,220 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+<script src="https://kit.fontawesome.com/73ffcbdb91.js" crossorigin="anonymous"></script>
+<style>
+body{
+  margin:0;
+  overflow:hidden;
+  background:#fff0f5;
+  font-family:system-ui,-apple-system,Segoe UI,Roboto;
+  user-select:none;
+  touch-action:none;
+}
+
+/* HUD */
+.hud{
+  position:fixed;
+  top:12px;
+  left:12px;
+  display:flex;
+  gap:12px;
+  padding:10px 14px;
+  background:rgba(255,255,255,.85);
+  border-radius:14px;
+  font-weight:700;
+  border:1px solid rgba(0,0,0,.1);
+  z-index:5;
+}
+
+/* Player */
+#player{
+  position:absolute;
+  bottom:20px;
+  left:50%;
+  transform:translateX(-50%);
+  font-size:40px;
+  line-height:1;
+}
+
+/* Hearts */
+.heart{
+  position:absolute;
+  font-size:15px;
+  line-height:1;
+}
+
+/* Overlay screens */
+#overlay{
+  position:fixed;
+  inset:0;
+  display:grid;
+  place-items:center;
+  background:rgba(255,240,245,.95);
+  z-index:10;
+}
+
+.card{
+  background:white;
+  padding:22px;
+  border-radius:18px;
+  text-align:center;
+  max-width:420px;
+  width:90%;
+}
+
+button, a{
+  display:inline-block;
+  margin-top:14px;
+  padding:10px 16px;
+  border-radius:12px;
+  border:1px solid #ccc;
+  font-weight:700;
+  background:white;
+  text-decoration:none;
+  color:black;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="hud">
+  <span id="score">Hearts: 0/15</span>
+  <span id="miss">Misses: 0/3</span>
+</div>
+
+<div id="player">🦥</div>
+
+<div id="overlay">
+  <div class="card">
+    <h2>Catch the Hearts 💖</h2>
+    <p class="mb-0">Catch 15 to unlock your card</p>
+    <p style="font-size: 14px">15 hearts = 15 months = Us</p>
+    <button id="start">Start</button>
+  </div>
+</div>
+
+<script>
+const player = document.getElementById("player");
+const overlay = document.getElementById("overlay");
+const startBtn = document.getElementById("start");
+
+const scoreEl = document.getElementById("score");
+const missEl = document.getElementById("miss");
+
+let running=false;
+let score=0;
+let misses=0;
+
+const goal=15;
+const missLimit=3;
+
+let playerX = window.innerWidth/2;
+
+/* ---------- Responsive sizing ---------- */
+function resize(){
+  const size = Math.max(44, window.innerWidth/8);
+  const heart = Math.max(22, window.innerWidth/20);
+  player.style.fontSize = size+"px";
+  document.documentElement.style.setProperty("--heart", heart+"px");
+}
+resize();
+window.addEventListener("resize", resize);
+
+/* ---------- Movement ---------- */
+function clamp(x,min,max){ return Math.max(min,Math.min(max,x)); }
+
+function setPlayer(x){
+  const w = player.offsetWidth/2;
+  playerX = clamp(x,w,window.innerWidth-w);
+  player.style.left = playerX+"px";
+}
+
+document.addEventListener("mousemove",e=>setPlayer(e.clientX));
+document.addEventListener("touchmove",e=>setPlayer(e.touches[0].clientX));
+
+document.addEventListener("keydown",e=>{
+  if(e.key==="ArrowLeft"||e.key==="a") setPlayer(playerX-40);
+  if(e.key==="ArrowRight"||e.key==="d") setPlayer(playerX+40);
+});
+
+/* ---------- Game logic ---------- */
+function updateHUD(){
+  scoreEl.textContent=`Hearts: ${score}/${goal}`;
+  missEl.textContent=`Misses: ${misses}/${missLimit}`;
+}
+
+function endGame(win){
+  running=false;
+
+  overlay.innerHTML = `
+    <div class="card">
+      <h2>${win ? "Unlocked 💌" : "Oof try again 😅"}</h2>
+      ${
+        win
+          ? `<a href="/0_intro.html">Open your card</a>`
+          : `<button onclick="location.reload()">Try again</button>`
+      }
+    </div>
+  `;
+  overlay.style.display="grid";
+}
+
+function spawnHeart(){
+  if(!running) return;
+
+  const h=document.createElement("div");
+  h.textContent="💖";
+  h.className="heart";
+  h.style.fontSize="var(--heart)";
+  h.style.left=Math.random()*window.innerWidth+"px";
+  document.body.appendChild(h);
+
+  let y=0;
+
+  const fall=setInterval(()=>{
+    y+=4;
+    h.style.top=y+"px";
+
+    const r=h.getBoundingClientRect();
+    const p=player.getBoundingClientRect();
+
+    if(r.bottom>p.top && r.left<p.right && r.right>p.left){
+      score++;
+      updateHUD();
+      h.remove();
+      clearInterval(fall);
+
+      if(score>=goal) endGame(true);
+    }
+
+    if(y>window.innerHeight){
+      misses++;
+      updateHUD();
+      h.remove();
+      clearInterval(fall);
+
+      if(misses>=missLimit) endGame(false);
+    }
+  },16);
+}
+
+function loop(){
+  spawnHeart();
+  setTimeout(loop,600);
+}
+
+/* ---------- Start ---------- */
+startBtn.onclick=()=>{
+  overlay.style.display="none";
+  running=true;
+  updateHUD();
+  loop();
+};
+</script>
+</body>
+</html>
